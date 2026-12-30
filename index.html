@@ -10,13 +10,13 @@
 <body>
   <main class="shell">
     <header class="top"><div class="mark">S<span>1000</span></div><div><p class="eyebrow">N3XN TOOLING / EXPERIMENTAL</p><h1>Static Site Packager</h1></div><span class="status"><i></i> CLIENT-SIDE</span></header>
-    <section class="hero"><div><p class="eyebrow">PARANOID PARSER · FAULT-TOLERANT CRAWLER</p><h2>Capture the page.<br><em>Follow every dependency.</em></h2><p class="muted">Discover HTML, CSS, scripts, images, fonts and module imports. Keep a manifest of every success, redirect and failure, then export a domain-rooted ZIP.</p></div><div class="orb">S<br><small>1000</small></div></section>
+    <section class="hero"><div><p class="eyebrow">PARANOID PARSER · FAULT-TOLERANT CRAWLER</p><h2>Capture the page.<br><em>Follow every dependency.</em></h2><p class="muted">Recursively discover pages and dependencies, inspect sitemaps, scripts, stylesheets, manifests and media references. Keep a manifest of successes and failures, then export a domain-rooted ZIP.</p></div><div class="orb">S<br><small>1000</small></div></section>
     <section class="panel">
       <label for="target">Starting URL</label>
       <div class="inputrow"><input id="target" type="url" placeholder="https://example.com/" spellcheck="false"><button id="start">Start crawl</button></div>
       <div class="settings">
-        <label>Page limit <input id="limit" type="number" min="1" max="500" value="80"></label>
-        <label>Concurrency <input id="workers" type="number" min="1" max="8" value="4"></label>
+        <label>Resource limit <input id="limit" type="number" min="1" max="2000" value="500"></label>
+        <label>Concurrency <input id="workers" type="number" min="1" max="12" value="6"></label>
         <label class="check"><input id="sameOrigin" type="checkbox" checked> Stay on starting domain</label>
       </div>
       <p class="hint">Browser security note: direct cross-origin fetches may be blocked by CORS. This first build records those failures rather than pretending it downloaded them. A Wisp/Scramjet transport adapter is the next integration layer.</p>
