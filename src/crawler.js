@@ -2,6 +2,25 @@ const SKIP = /^(?:data:|blob:|javascript:|mailto:|tel:|#)/i;
 const TEXT_LIMIT = 8 * 1024 * 1024;
 const BAD_CANDIDATE = /[\s\\<>{}\[\]|^`]/;
 
+
+function detectSoft404(text, contentType) {
+  if (!/html|xhtml/i.test(contentType)) return null;
+  const doc = new DOMParser().parseFromString(text, "text/html");
+  const title = (doc.title || "").replace(/\s+/g, " ").trim();
+  const headings = [...doc.querySelectorAll("h1, h2, [role=heading]")].slice(0, 4)
+    .map(node => (node.textContent || "").replace(/\s+/g, " ").trim()).join(" ");
+  const lead = (doc.body?.innerText || doc.body?.textContent || "")
+    .replace(/\s+/g, " ").trim().slice(0, 1800);
+  const strong = /(?:^|\b)(?:404|page not found|not found|page doesn.t exist|page unavailable|content unavailable|we can.t find (?:that )?(?:page|the page)|this page (?:isn.t here|does not exist)|requested (?:page|resource) (?:was )?not found)(?:\b|$)/i;
+  const titleSignal = strong.test(title);
+  const headingSignal = strong.test(headings);
+  const bodySignal = /(?:the page you requested (?:could not be found|does not exist)|we couldn.t find the page|this page is no longer available|requested url was not found|page not found)/i.test(lead);
+  if (titleSignal || headingSignal || bodySignal) {
+    return { evidence: titleSignal ? "title" : headingSignal ? "heading" : "body text", title: title.slice(0, 160) };
+  }
+  return null;
+}
+
 function safePath(url) {
   let pathname;
   try { pathname = decodeURIComponent(url.pathname); } catch { pathname = url.pathname; }
@@ -83,29 +102,57 @@ export class Crawler {
 
   async fetchOne(url, reason) {
     const record = { url: url.href, path: safePath(url), type: "", size: 0,
-      status: 0, ok: false, error: "", reason };
+      status: 0, ok: false, error: "", reason, classification: "pending" };
     try {
       const response = await fetch(url.href, { redirect: "follow", credentials: "omit", cache: "no-store" });
       record.status = response.status;
       record.type = response.headers.get("content-type") || "";
-      if (!response.ok) throw new Error("HTTP " + response.status);
+      if (response.status === 404 || response.status === 410) {
+        record.classification = response.status === 404 ? "404" : "410";
+        throw new Error("HTTP " + response.status);
+      }
+      if (!response.ok) {
+        record.classification = "http-error";
+        throw new Error("HTTP " + response.status);
+      }
       const finalUrl = new URL(response.url || url.href);
       if (this.sameOrigin && finalUrl.origin !== this.base.origin) throw new Error("Redirect left the allowed origin");
+      if (response.redirected && finalUrl.href !== url.href && this.seen.has(finalUrl.href)) {
+        record.classification = "redirect-duplicate";
+        throw new Error("Redirect resolved to an already-crawled URL");
+      }
       const blob = await response.blob();
       record.size = blob.size;
+      let textContent = null;
+      const textual = blob.size <= TEXT_LIMIT &&
+        (/(?:text|javascript|json|xml|svg|manifest)/i.test(record.type) ||
+         /\.(?:html?|xhtml|css|m?js|json|xml|svg|webmanifest|txt|map)$/i.test(finalUrl.pathname));
+      if (textual) textContent = await blob.text();
+      if (textContent !== null) {
+        const soft404 = detectSoft404(textContent, record.type);
+        if (soft404) {
+          record.classification = "soft-404";
+          record.error = "Soft 404 detected from " + soft404.evidence +
+            (soft404.title ? ' ("' + soft404.title + '")' : "");
+          this.failed++;
+          this.onEvent("SOFT 404 " + url.href + " — " + record.error, "bad");
+          this.records.push(record);
+          this.done++;
+          this.onUpdate();
+          return;
+        }
+      }
+      record.classification = response.redirected ? "redirected-success" : "success";
       record.ok = true;
       this.bytes += blob.size;
       let path = safePath(finalUrl);
       if (this.files.has(path)) path = path.replace(/(\.[^./]+)?$/, "-" + this.records.length + "$1");
       record.path = path;
       this.files.set(path, blob);
-
-      const textual = blob.size <= TEXT_LIMIT &&
-        (/(?:text|javascript|json|xml|svg|manifest)/i.test(record.type) ||
-         /\.(?:html?|xhtml|css|m?js|json|xml|svg|webmanifest|txt|map)$/i.test(finalUrl.pathname));
-      if (textual) this.discover(await blob.text(), finalUrl, record.type, finalUrl.pathname);
+      if (textContent !== null) this.discover(textContent, finalUrl, record.type, finalUrl.pathname);
     } catch (error) {
-      record.error = error?.message || String(error);
+      if (!record.classification || record.classification === "pending") record.classification = "fetch-error";
+      record.error = record.error || error?.message || String(error);
       this.failed++;
       this.onEvent("FAILED " + url.href + " — " + record.error, "bad");
     }
