@@ -193,6 +193,38 @@ export class Crawler {
       for (const pattern of patterns) {
         for (const match of text.matchAll(pattern)) add(match[1], "JavaScript reference");
       }
+      // Resolve literal arrays and constants used indirectly by dynamic imports,
+      // preload loops, and service-worker registration (e.g. import(page)).
+      const constants = new Map();
+      for (const match of text.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(['"])(.*?)\2/g)) {
+        constants.set(match[1], match[3]);
+      }
+      const arrays = new Map();
+      for (const match of text.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*\[([\s\S]*?)\]/g)) {
+        const values = [];
+        for (const item of match[2].matchAll(/(['"])((?:\\.|(?!\1)[^\\])*)\1/g)) {
+          values.push(item[2].replace(/\\(['"\\])/g, "$1"));
+        }
+        arrays.set(match[1], values);
+      }
+      for (const match of text.matchAll(/\bimport\s*\(\s*([A-Za-z_$][\w$]*)\s*\)/g)) {
+        for (const value of arrays.get(match[1]) || []) add(value, "JavaScript dynamic import list");
+        const value = constants.get(match[1]);
+        if (value) add(value, "JavaScript dynamic import constant");
+      }
+      for (const [name, values] of arrays) {
+        if (/(?:scripts?|styles?|pages?|assets?|modules?|preload|warm)/i.test(name)) {
+          for (const value of values) add(value, "JavaScript resource array " + name);
+        }
+      }
+      for (const match of text.matchAll(/\b(?:navigator\.serviceWorker\.)?register\s*\(\s*([A-Za-z_$][\w$]*)/g)) {
+        const value = constants.get(match[1]);
+        if (value) add(value, "JavaScript registered worker");
+      }
+      for (const match of text.matchAll(/\bnew\s+URL\s*\(\s*([A-Za-z_$][\w$]*)\s*,\s*import\.meta\.url\s*\)/g)) {
+        const value = constants.get(match[1]);
+        if (value) add(value, "JavaScript URL constant");
+      }
       for (const match of text.matchAll(/\/\/[#@]\s*sourceMappingURL=([^\s]+)/g)) add(match[1], "source map");
       return;
     }
