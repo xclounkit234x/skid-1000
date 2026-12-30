@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090d18">
+  <title>Skid 1000 — Static Site Packager</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="top"><div class="mark">S<span>1000</span></div><div><p class="eyebrow">N3XN TOOLING / EXPERIMENTAL</p><h1>Static Site Packager</h1></div><span class="status"><i></i> CLIENT-SIDE</span></header>
+    <section class="hero"><div><p class="eyebrow">PARANOID PARSER · FAULT-TOLERANT CRAWLER</p><h2>Capture the page.<br><em>Follow every dependency.</em></h2><p class="muted">Discover HTML, CSS, scripts, images, fonts and module imports. Keep a manifest of every success, redirect and failure, then export a domain-rooted ZIP.</p></div><div class="orb">S<br><small>1000</small></div></section>
+    <section class="panel">
+      <label for="target">Starting URL</label>
+      <div class="inputrow"><input id="target" type="url" placeholder="https://example.com/" spellcheck="false"><button id="start">Start crawl</button></div>
+      <div class="settings">
+        <label>Page limit <input id="limit" type="number" min="1" max="500" value="80"></label>
+        <label>Concurrency <input id="workers" type="number" min="1" max="8" value="4"></label>
+        <label class="check"><input id="sameOrigin" type="checkbox" checked> Stay on starting domain</label>
+      </div>
+      <p class="hint">Browser security note: direct cross-origin fetches may be blocked by CORS. This first build records those failures rather than pretending it downloaded them. A Wisp/Scramjet transport adapter is the next integration layer.</p>
+    </section>
+    <section class="stats"><div><b id="queued">0</b><span>QUEUED</span></div><div><b id="done">0</b><span>DOWNLOADED</span></div><div><b id="failed">0</b><span>FAILED / BLOCKED</span></div><div><b id="bytes">0 B</b><span>CAPTURED</span></div></section>
+    <section class="panel">
+      <div class="sectionhead"><div><p class="eyebrow">LIVE DISCOVERY</p><h3 id="crawlTitle">Waiting for a target</h3></div><button class="secondary" id="download" disabled>Export ZIP</button></div>
+      <div class="progress"><div id="bar"></div></div>
+      <div class="log" id="log"><p class="empty">Your crawl events will appear here.</p></div>
+    </section>
+    <section class="panel"><div class="sectionhead"><div><p class="eyebrow">FILE MANIFEST</p><h3 id="fileCount">0 files</h3></div><button class="secondary" id="manifest" disabled>Save manifest</button></div><div class="tablewrap"><table><thead><tr><th>STATUS</th><th>PATH</th><th>TYPE</th><th>SIZE</th></tr></thead><tbody id="files"><tr><td colspan="4" class="empty">No files captured yet.</td></tr></tbody></table></div></section>
+    <footer>SKID-1000 <span>·</span> Static-first extraction tooling <span>·</span> Respect site terms, robots policies and copyright.</footer>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body></html>
