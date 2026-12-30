@@ -199,6 +199,15 @@ export class Crawler {
       for (const match of text.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(['"])(.*?)\2/g)) {
         constants.set(match[1], match[3]);
       }
+      for (const [name, value] of constants) {
+        if (/(?:app|script|style|worker|sw_file|entry|main)/i.test(name) &&
+            /(?:\/|\.m?js(?:[?#]|$)|\.css(?:[?#]|$)|\.html?(?:[?#]|$)|\.wasm(?:[?#]|$))/i.test(value)) {
+          add(value, "JavaScript resource constant " + name);
+        }
+      }
+      for (const match of text.matchAll(/\b(?:window\.)?__?[A-Za-z_$][\w$]*\s*=\s*(['"])([^'"]+\.(?:m?js|css|wasm)(?:\?[^'"]*)?)\1/g)) {
+        add(match[2], "JavaScript resource assignment");
+      }
       const arrays = new Map();
       for (const match of text.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*\[([\s\S]*?)\]/g)) {
         const values = [];
