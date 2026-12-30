@@ -21,6 +21,33 @@ function detectSoft404(text, contentType) {
   return null;
 }
 
+
+function hasRecursivePath(pathname) {
+  const parts = pathname.split("/").filter(Boolean).map(part => {
+    try { return decodeURIComponent(part).toLowerCase(); } catch { return part.toLowerCase(); }
+  });
+  if (parts.length > 24) return true;
+  // Reject a repeated short path block (e.g. b/assets/b/assets/b/assets).
+  for (let width = 1; width <= 4; width++) {
+    for (let start = 0; start + width * 3 <= parts.length; start++) {
+      const block = parts.slice(start, start + width).join("/");
+      const next = parts.slice(start + width, start + width * 2).join("/");
+      const third = parts.slice(start + width * 2, start + width * 3).join("/");
+      if (block && block === next && block === third) return true;
+    }
+  }
+  return false;
+}
+
+function pageFingerprint(html) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const body = (doc.body?.textContent || "").replace(/\s+/g, " ").trim().slice(0, 12000);
+  const title = (doc.title || "").replace(/\s+/g, " ").trim();
+  const structure = [...doc.querySelectorAll("script[src], link[href], img[src]")].slice(0, 80)
+    .map(el => el.getAttribute("src") || el.getAttribute("href") || "").join("|");
+  return (title + "\n" + body + "\n" + structure).slice(0, 16000);
+}
+
 function safePath(url) {
   let pathname;
   try { pathname = decodeURIComponent(url.pathname); } catch { pathname = url.pathname; }
@@ -46,6 +73,7 @@ export class Crawler {
     this.seen = new Set();
     this.files = new Map();
     this.records = [];
+    this.pageFingerprints = new Map();
     this.done = 0;
     this.failed = 0;
     this.bytes = 0;
@@ -70,6 +98,10 @@ export class Crawler {
       if (this.sameOrigin && url.origin !== this.base.origin) return;
       if (url.username || url.password) return;
       url.hash = "";
+      if (hasRecursivePath(url.pathname)) {
+        this.onEvent("SKIP recursive path " + url.href, "bad");
+        return;
+      }
       if (this.seen.has(url.href) || this.seen.size >= this.limit) return;
       this.seen.add(url.href);
       this.queue.push({ url, reason });
@@ -141,6 +173,20 @@ export class Crawler {
           this.onUpdate();
           return;
         }
+      }
+      if (textContent !== null && /html|xhtml/i.test(record.type)) {
+        const fingerprint = pageFingerprint(textContent);
+        const previous = this.pageFingerprints.get(fingerprint);
+        if (previous && previous !== url.href) {
+          record.classification = "duplicate-page";
+          record.error = "Same HTML page content already received from " + previous;
+          this.onEvent("SKIP duplicate page " + url.href, "bad");
+          this.records.push(record);
+          this.done++;
+          this.onUpdate();
+          return;
+        }
+        this.pageFingerprints.set(fingerprint, url.href);
       }
       record.classification = response.redirected ? "redirected-success" : "success";
       record.ok = true;
